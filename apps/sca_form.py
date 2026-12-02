@@ -18,7 +18,7 @@ from security import (
     sanitize_user_input,
     sanitize_dataframe_for_export,
 )
-from my_method import radar_chart, dataGsheet, notesGsheet, initDF, flavorWheel
+from my_method import radar_chart, dataGsheet, notesGsheet, initDF, flavorWheel, render_flavor_wheel, render_coffee_data_card, sidebar_coffee_id_selector
 
 speech_to_text = None
 
@@ -106,8 +106,7 @@ def app():
 
     st.sidebar.header('Input Parameters')
     def user_input_features():
-        # 1st: min | 2nd: max | 3rd: default value
-        id = st.sidebar.number_input('id', 0, 1000, 1)
+        id = sidebar_coffee_id_selector(worksheet, key_prefix='sca', default_id=1)
         dose_g = st.sidebar.number_input('Coffee weight (g)', 0.0, 100.0, 20.0)
         time_s = st.sidebar.number_input('Extraction time (s)', 0, 600, 120)
         yield_ml = st.sidebar.number_input('Yield (ml)', 0, 1000, 45)
@@ -217,16 +216,15 @@ def app():
         st.write(df)
     
     #ghseet data
-    st.subheader("""
-    Coffee data
-    """)
     df_gsheet = dataGsheet(worksheet, df)
-    st.write(df_gsheet.T)
+    if df_gsheet.empty:
+        st.warning(f"Coffee ID {df['id'].iloc[0]} was not found in Stock. Please select a valid Coffee ID.")
+        return
+    render_coffee_data_card(df_gsheet)
 
     flavorNotes = notesGsheet(df_gsheet)
     input_df = initDF(flavorNotes, flavor_df_list)
-    fig = flavorWheel(input_df)
-    st.plotly_chart(fig, theme=None, use_container_width=True)
+    render_flavor_wheel(input_df)
 
     categories = ['Aroma', 'Flavor', 'Aftertaste', 'Acidity', 'Body', 'Uniformity', 
                 'Balance', 'Clean Cup', 'Sweetness']

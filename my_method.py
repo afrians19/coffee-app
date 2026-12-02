@@ -1,3 +1,4 @@
+import html
 import streamlit as st
 import pandas as pd
 import numpy as np
@@ -167,6 +168,185 @@ def radar_chart_compare(score, category, name): #(score taken from user input, c
     )
     st.plotly_chart(fig, theme=None, use_container_width=True)
 
+def _normalize_coffee_id(value):
+    text = str(value).strip()
+    if not text:
+        return ''
+    try:
+        return str(int(text))
+    except ValueError:
+        return text
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def _fetch_coffee_stock_options(_worksheet, sheet_key):
+    """Fetch and cache (raw_id, coffee_name) pairs from the Stock worksheet."""
+    try:
+        records = _worksheet.get_all_records()
+    except Exception:
+        return []
+
+    rows = []
+    for row in records:
+        raw_id = str(row.get('id', '')).strip()
+        if not raw_id:
+            continue
+        coffee_name = str(row.get('Coffee', '')).strip()
+        rows.append((raw_id, coffee_name))
+    return rows
+
+
+def sidebar_coffee_id_selector(worksheet, key_prefix='default', default_id=1):
+    """Render a Coffee ID input with a synced Coffee Name dropdown below it."""
+    sheet_id = getattr(getattr(worksheet, 'spreadsheet', None), 'id', 'default')
+    sheet_title = getattr(worksheet, 'title', 'Stock')
+    stock_rows = _fetch_coffee_stock_options(worksheet, f'{sheet_id}:{sheet_title}')
+
+    options = []
+    norm_to_option = {}
+    option_to_raw_id = {}
+    norm_to_raw_id = {}
+
+    for raw_id, coffee_name in stock_rows:
+        norm_id = _normalize_coffee_id(raw_id)
+        label = f'ID {raw_id} — {coffee_name}' if coffee_name else f'ID {raw_id}'
+        if label not in option_to_raw_id:
+            options.append(label)
+            option_to_raw_id[label] = raw_id
+        if norm_id not in norm_to_option:
+            norm_to_option[norm_id] = label
+            norm_to_raw_id[norm_id] = raw_id
+
+    id_key = f'{key_prefix}_coffee_id_input'
+    select_key = f'{key_prefix}_coffee_select'
+
+    if id_key not in st.session_state:
+        st.session_state[id_key] = str(default_id)
+    if select_key not in st.session_state:
+        norm_default = _normalize_coffee_id(st.session_state[id_key])
+        st.session_state[select_key] = norm_to_option.get(norm_default)
+
+    def _sync_select_from_id():
+        norm_val = _normalize_coffee_id(st.session_state.get(id_key, ''))
+        st.session_state[select_key] = norm_to_option.get(norm_val)
+
+    def _sync_id_from_select():
+        selected = st.session_state.get(select_key)
+        if selected in option_to_raw_id:
+            st.session_state[id_key] = option_to_raw_id[selected]
+
+    st.sidebar.text_input(
+        'Coffee ID',
+        key=id_key,
+        on_change=_sync_select_from_id,
+    )
+
+    if options:
+        st.sidebar.selectbox(
+            'Coffee Name',
+            options=options,
+            index=None,
+            placeholder='ID not found in Stock',
+            key=select_key,
+            label_visibility='collapsed',
+            on_change=_sync_id_from_select,
+        )
+    else:
+        st.sidebar.caption('Coffee Stock list unavailable')
+
+    raw_val = str(st.session_state.get(id_key, default_id)).strip()
+    norm_val = _normalize_coffee_id(raw_val)
+    matched_raw = norm_to_raw_id.get(norm_val, raw_val)
+    try:
+        return int(matched_raw)
+    except ValueError:
+        return matched_raw if matched_raw else default_id
+
+
+def _format_unit_value(value, unit_suffix):
+    text = str(value).strip()
+    if not text or text.lower() in ('nan', 'none', '-'):
+        return ''
+    if text.lower().endswith(unit_suffix.lower().strip()):
+        return text
+    return f'{text}{unit_suffix}'
+
+
+def render_coffee_data_card(df_gsheet):
+    """Render a single selected coffee's attributes as a responsive card grid."""
+    if df_gsheet is None or df_gsheet.empty:
+        return
+
+    row = df_gsheet.iloc[0]
+    coffee_name = str(row.get('Coffee', '')).strip()
+    coffee_id = str(row.get('id', '')).strip()
+
+    fields = []
+    field_specs = [
+        ('Process', str(row.get('Process', '')).strip()),
+        ('Roast Profile', str(row.get('Roast Profile', '')).strip()),
+        ('Density', _format_unit_value(row.get('Density', ''), ' g/L')),
+        ('Age (today)', _format_unit_value(row.get('Age (rdtotoday)', ''), 'd')),
+        ('Age (freeze)', _format_unit_value(row.get('Age (rdtofreeze)', ''), 'd')),
+        ('Location', str(row.get('Location', '')).strip()),
+        ('Height', str(row.get('Height', '')).strip()),
+    ]
+    for label, val in field_specs:
+        if val and val.lower() not in ('nan', 'none'):
+            fields.append((label, val, False))
+
+    notes_val = str(row.get('Notes', '')).strip()
+    if notes_val and notes_val.lower() not in ('nan', 'none'):
+        fields.append(('Notes', notes_val, True))
+
+    cards_html = []
+    for label, val, full_width in fields:
+        span_style = 'grid-column: 1 / -1;' if full_width else ''
+        cards_html.append(
+            f'<div style="background-color:#FAF7F2; border:1px solid #E6DCD0; '
+            f'border-radius:12px; padding:12px 14px; {span_style}">'
+            f'<div style="font-size:0.8rem; color:#6B5B4D; font-weight:500; margin-bottom:4px;">'
+            f'{html.escape(label)}</div>'
+            f'<div style="font-size:1rem; color:#2D2219; font-weight:600; line-height:1.35;">'
+            f'{html.escape(val)}</div>'
+            f'</div>'
+        )
+
+    id_badge = (
+        f'<span style="font-size:0.8rem; color:#B45309; background-color:#FEF3C7; '
+        f'border:1px solid #FDE68A; border-radius:999px; padding:3px 10px; font-weight:600;">'
+        f'ID {html.escape(coffee_id)}</span>'
+        if coffee_id
+        else ''
+    )
+
+    title_block = (
+        f'<div style="background-color:#FAF7F2; border:1px solid #E6DCD0; border-radius:12px; '
+        f'padding:14px 16px; margin-bottom:12px;">'
+        f'<div style="font-size:0.8rem; color:#6B5B4D; font-weight:500; margin-bottom:4px;">Coffee</div>'
+        f'<div style="font-size:1.15rem; color:#2D2219; font-weight:700; line-height:1.3;">'
+        f'{html.escape(coffee_name)}</div>'
+        f'</div>'
+        if coffee_name
+        else ''
+    )
+
+    st.markdown(
+        '<div class="coffee-card" style="padding:22px 24px; margin-bottom:24px;">'
+        '<div style="display:flex; align-items:center; justify-content:space-between; '
+        'gap:12px; margin-bottom:14px;">'
+        '<h3 style="margin:0; font-size:1.45rem;">Coffee Data</h3>'
+        f'{id_badge}'
+        '</div>'
+        f'{title_block}'
+        '<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:12px;">'
+        + ''.join(cards_html)
+        + '</div>'
+        '</div>',
+        unsafe_allow_html=True,
+    )
+
+
 def dataGsheet(worksheet, df): # (worksheet is 1st Gsheet, df is user input form)
     df_gsheet = pd.DataFrame(worksheet.get_all_records())
     df_gsheet = df_gsheet.astype(str)
@@ -201,24 +381,26 @@ def initDF(notes, flavorWheelList):
 
     return input_df # return df 3 columns - selected tasting notes, in FlavorWheelRaw.csv format
 
+FLAVOR_PALETTE = {
+    'Floral': '#7C3AED',
+    'Fruity': '#2563EB',
+    'Green/vegetative': '#2F855A',
+    'Nutty/Cocoa': '#92400E',
+    'Other': '#475569',
+    'Roasted': '#9A3412',
+    'Sour': '#D97706',
+    'Spices': '#B91C1C',
+    'Sweet': '#DB2777',
+}
+
+
 # Initiate flavor wheel that matched and selected
 def flavorWheel(input_df): # input in FlavorWheelRaw.csv format
-    flavor_palette = {
-        'Floral': '#7C3AED',
-        'Fruity': '#2563EB',
-        'Green/vegetative': '#2F855A',
-        'Nutty/Cocoa': '#92400E',
-        'Other': '#475569',
-        'Roasted': '#9A3412',
-        'Sour': '#D97706',
-        'Spices': '#B91C1C',
-        'Sweet': '#DB2777',
-    }
     fig = px.sunburst(
         input_df,
         path=['Parent', 'Child', 'Grandchild'],
         color='Parent',
-        color_discrete_map=flavor_palette,
+        color_discrete_map=FLAVOR_PALETTE,
     )
     fig.update_traces(
         textfont=dict(color='#FFF7ED', size=16),
@@ -255,6 +437,58 @@ def flavorWheel(input_df): # input in FlavorWheelRaw.csv format
         ),
         )
     return fig
+
+
+def render_tasting_notes_pills(input_df):
+    """Render colored-dot pill badges for each tasting note below the flavor wheel."""
+    if input_df is None or input_df.empty:
+        return
+
+    pills_html = []
+    seen = set()
+    for _, row in input_df.iterrows():
+        note = str(row.get('Grandchild', '')).strip()
+        parent = str(row.get('Parent', '')).strip()
+        if not note or (note, parent) in seen:
+            continue
+        seen.add((note, parent))
+        dot_color = FLAVOR_PALETTE.get(parent, '#6B5B4D')
+        safe_note = html.escape(note)
+        safe_parent = html.escape(parent)
+        parent_span = (
+            f'<span style="color:#6B5B4D; font-weight:400;">({safe_parent})</span>'
+            if safe_parent
+            else ''
+        )
+        pills_html.append(
+            '<span style="display:inline-flex; align-items:center; gap:8px; '
+            'background-color:#FFFDF8; border:1px solid #E6DCD0; border-radius:999px; '
+            'padding:6px 14px; font-size:0.95rem; line-height:1.2; '
+            'box-shadow:0 1px 3px rgba(45,34,25,0.04);">'
+            f'<span style="width:10px; height:10px; border-radius:50%; background-color:{dot_color}; '
+            'display:inline-block; flex-shrink:0;"></span>'
+            f'<span style="color:#2D2219; font-weight:600;">{safe_note}</span>'
+            f'{parent_span}'
+            '</span>'
+        )
+
+    if not pills_html:
+        return
+
+    st.markdown(
+        '<div style="display:flex; flex-wrap:wrap; justify-content:center; gap:10px; '
+        'margin-top:8px; margin-bottom:20px;">'
+        + ''.join(pills_html)
+        + '</div>',
+        unsafe_allow_html=True,
+    )
+
+
+def render_flavor_wheel(input_df):
+    """Render the flavor wheel chart and its tasting-note bullet pills."""
+    fig = flavorWheel(input_df)
+    st.plotly_chart(fig, theme=None, use_container_width=True)
+    render_tasting_notes_pills(input_df)
 
 def inject_custom_css():
     st.markdown(

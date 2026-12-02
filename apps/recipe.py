@@ -8,6 +8,7 @@ import os
 import sys
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 from security import sanitize_dataframe_for_export, sanitize_user_input
+from my_method import sidebar_coffee_id_selector, render_tasting_notes_pills, render_coffee_data_card
 
 # data from gsheet <start>
 scopes = [
@@ -49,8 +50,7 @@ def app():
     ]
     
     def user_input_features():
-        # 1st: min | 2nd: max | 3rd: default value
-        id = st.sidebar.number_input('id', 0, 1000, 1)
+        id = sidebar_coffee_id_selector(worksheet, key_prefix='recipe', default_id=1)
         grinder_micron = st.sidebar.number_input('Micron to Grinder', 0, 2000, 720)
         dose = st.sidebar.number_input('Dose', 0.0, 1000.0, 12.0)
         strength = st.sidebar.selectbox(
@@ -550,17 +550,18 @@ def app():
     ---
     Created with ❤️ by [Airkopi Café](https://lynk.id/airkopi/).
     ''')      
-    st.subheader("""
-    Coffee data
-    """)
     df_gsheet = dataGsheet(worksheet, df)
-    
-    st.write(df_gsheet.T)
+    if df_gsheet.empty:
+        st.warning(f"Coffee ID {df['id'].iloc[0]} was not found in Stock. Please select a valid Coffee ID.")
+        return
+
+    render_coffee_data_card(df_gsheet)
     with st.expander("Coffee Tasting Notes"):
         flavorNotes = notesGsheet(df_gsheet)
         input_df = initDF(flavorNotes, flavor_df_list)
         fig = flavorWheel(input_df)
         st.plotly_chart(fig, theme=None, use_container_width=True)
+        render_tasting_notes_pills(input_df)
 
     with st.expander("Density reference id"):
         st.write("Density 350 - id 4 \n \n Density 360 - id 26 \n \n Density 370 - id 27 \n \n Density 380 - id 3 \n \n Density 390 - id 8 \n \n Density 400 - id 9 \n \n Density 410 - id 20 \n \n Density 430 - id 38 \n \n Density 450 - id 53 \n \n Density 500 - id 56 \n \n ")
