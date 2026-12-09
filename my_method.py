@@ -596,6 +596,41 @@ def inject_custom_css():
             box-shadow: 0 4px 20px rgba(45, 34, 25, 0.04) !important;
         }
 
+        /* Clean card-like Expander styling */
+        div[data-testid="stExpander"] {
+            background-color: #FFFFFF !important;
+            border: 1px solid #E6DCD0 !important;
+            border-radius: 16px !important;
+            box-shadow: 0 4px 20px rgba(45, 34, 25, 0.03) !important;
+            margin-bottom: 18px !important;
+            overflow: hidden !important;
+        }
+        div[data-testid="stExpander"] details {
+            border: none !important;
+            background-color: #FFFFFF !important;
+        }
+        div[data-testid="stExpander"] summary {
+            background-color: #FCF9F4 !important;
+            padding: 14px 20px !important;
+            font-weight: 600 !important;
+            color: #2D2219 !important;
+            border-bottom: 1px solid transparent !important;
+            transition: background-color 0.2s ease !important;
+        }
+        div[data-testid="stExpander"] details[open] > summary {
+            border-bottom: 1px solid #EFE7DC !important;
+        }
+        div[data-testid="stExpander"] summary:hover {
+            background-color: #F7F1E8 !important;
+        }
+        div[data-testid="stExpander"] summary svg {
+            color: #B45309 !important;
+        }
+        div[data-testid="stExpander"] [data-testid="stExpanderDetails"] {
+            padding: 18px 20px 20px 20px !important;
+            background-color: #FFFFFF !important;
+        }
+
         /* Styled links */
         a {
             color: #d97706 !important;

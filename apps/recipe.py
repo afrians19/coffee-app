@@ -1,3 +1,4 @@
+import html
 import streamlit as st
 import pandas as pd
 import gspread
@@ -35,6 +36,153 @@ worksheet_dialin = sh.worksheet("Dial-in Basic")
 
 #full tasting notes database
 flavor_df_list = 'FlavorWheelRaw.csv'
+
+DENSITY_REFERENCE_ITEMS = [
+    (350, 4), (360, 26), (370, 27), (380, 3), (390, 8),
+    (400, 9), (410, 20), (430, 38), (450, 53), (500, 56),
+]
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def _fetch_dialin_records(_worksheet, sheet_key):
+    """Fetch and cache Dial-in Basic records from Google Sheets."""
+    return pd.DataFrame(_worksheet.get_all_records())
+
+
+def _render_brew_summary_cards(density, temp_brew, grinder_setting, dose, strength, coffee_water_ratio):
+    """Render the 3-column horizontal metric summary cards for brew parameters."""
+    dose_str = f"{float(dose):g}"
+    df64_val = int(grinder_setting / 13.5)
+    c40_val = int(grinder_setting / 30)
+    micron_val = int(grinder_setting)
+
+    flame_svg = (
+        '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" '
+        'stroke="#B45309" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+        '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 '
+        '.5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>'
+        '</svg>'
+    )
+    sliders_svg = (
+        '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" '
+        'stroke="#B45309" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+        '<line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/>'
+        '<line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/>'
+        '<line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/>'
+        '<line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/>'
+        '<line x1="17" y1="16" x2="23" y2="16"/>'
+        '</svg>'
+    )
+    scale_svg = (
+        '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" '
+        'stroke="#B45309" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+        '<path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/>'
+        '<path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/>'
+        '<path d="M7 21h10"/><path d="M12 3v18"/>'
+        '<path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/>'
+        '</svg>'
+    )
+
+    cards = [
+        (flame_svg, "Density &amp; Suggested Temp", f"{int(density)} g/L &middot; {temp_brew}&deg;C"),
+        (sliders_svg, f"Grinder Conversion ({micron_val} &micro;m)", f"DF64: {df64_val} &middot; C40: {c40_val} Clicks"),
+        (scale_svg, f"Coffee to Water Ratio ({html.escape(str(strength))})", f"{dose_str} g : {coffee_water_ratio} ml"),
+    ]
+
+    cards_html = []
+    for icon_svg, label_html, value_html in cards:
+        cards_html.append(
+            '<div class="coffee-card" style="padding:18px 20px; margin-bottom:0; '
+            'display:flex; align-items:center; gap:16px;">'
+            '<div style="width:48px; height:48px; border-radius:12px; background-color:#FEF3C7; '
+            'display:flex; align-items:center; justify-content:center; flex-shrink:0;">'
+            f'{icon_svg}</div>'
+            '<div style="min-width:0;">'
+            f'<div style="font-size:0.84rem; color:#6B5B4D; font-weight:500; margin-bottom:4px;">{label_html}</div>'
+            f'<div style="font-size:1.22rem; color:#2D2219; font-weight:700; line-height:1.25;">{value_html}</div>'
+            '</div>'
+            '</div>'
+        )
+
+    st.markdown(
+        '<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); '
+        'gap:16px; margin-top:6px; margin-bottom:22px;">'
+        + ''.join(cards_html)
+        + '</div>',
+        unsafe_allow_html=True,
+    )
+
+
+def _render_density_reference_grid():
+    """Render the Density Reference ID items as a responsive 5-column card grid."""
+    items_html = []
+    for density_val, ref_id in DENSITY_REFERENCE_ITEMS:
+        items_html.append(
+            '<div style="background-color:#FAF7F2; border:1px solid #E6DCD0; '
+            'border-radius:12px; padding:10px 14px;">'
+            f'<div style="font-size:0.92rem; color:#2D2219; font-weight:700; margin-bottom:2px;">Density {density_val}</div>'
+            f'<div style="font-size:0.82rem; color:#6B5B4D; font-weight:500;">ID {ref_id}</div>'
+            '</div>'
+        )
+
+    st.markdown(
+        '<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(145px, 1fr)); gap:10px;">'
+        + ''.join(items_html)
+        + '</div>',
+        unsafe_allow_html=True,
+    )
+
+
+def _render_recipe_metric_grid(title, items, subtitle=None):
+    """Render a clean key-value metric grid for Auto Recipe outputs."""
+    cards_html = []
+    for label, value in items:
+        cards_html.append(
+            '<div style="background-color:#FAF7F2; border:1px solid #E6DCD0; '
+            'border-radius:12px; padding:11px 14px;">'
+            f'<div style="font-size:0.8rem; color:#6B5B4D; font-weight:500; margin-bottom:3px;">{html.escape(str(label))}</div>'
+            f'<div style="font-size:1.05rem; color:#2D2219; font-weight:700;">{html.escape(str(value))}</div>'
+            '</div>'
+        )
+
+    subtitle_html = (
+        f'<div style="font-size:0.9rem; color:#6B5B4D; margin-bottom:12px;">{html.escape(subtitle)}</div>'
+        if subtitle
+        else ''
+    )
+
+    st.markdown(
+        '<div style="margin-top:14px; padding-top:14px; border-top:1px solid #EFE7DC;">'
+        f'<div style="font-size:1rem; font-weight:700; color:#2D2219; margin-bottom:6px;">{html.escape(title)}</div>'
+        f'{subtitle_html}'
+        '<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px;">'
+        + ''.join(cards_html)
+        + '</div>'
+        '</div>',
+        unsafe_allow_html=True,
+    )
+
+
+def _render_recipe_guide_card(title, steps, note=None):
+    """Render a clean step-by-step recipe card for Recipe Guide selections."""
+    steps_html = ''.join(
+        f'<li style="margin-bottom:6px; color:#2D2219;"><strong>{html.escape(step_label)}:</strong> {html.escape(step_detail)}</li>'
+        for step_label, step_detail in steps
+    )
+    note_html = (
+        f'<div style="margin-top:10px; font-size:0.86rem; color:#6B5B4D;">{html.escape(note)}</div>'
+        if note
+        else ''
+    )
+    st.markdown(
+        '<div style="margin-top:14px; background-color:#FAF7F2; border:1px solid #E6DCD0; '
+        'border-radius:12px; padding:16px 18px;">'
+        f'<div style="font-size:1.02rem; font-weight:700; color:#2D2219; margin-bottom:10px;">{html.escape(title)}</div>'
+        f'<ul style="margin:0; padding-left:18px; line-height:1.6;">{steps_html}</ul>'
+        f'{note_html}'
+        '</div>',
+        unsafe_allow_html=True,
+    )
 
 def app():
     st.write("""
@@ -88,7 +236,9 @@ def app():
         return values_list
 
     def dataGsheet2Filter(worksheet2, df):
-        df_gsheet = pd.DataFrame(worksheet2.get_all_records())
+        sheet_id = getattr(getattr(worksheet2, 'spreadsheet', None), 'id', 'default')
+        sheet_title = getattr(worksheet2, 'title', 'Dial-in Basic')
+        df_gsheet = _fetch_dialin_records(worksheet2, f'{sheet_id}:{sheet_title}').copy()
         df_gsheet = df_gsheet.astype(str)
         numeric_columns = [
             'rating', 'dose_g', 'yield_ml', 'time_s', 'temperature',
@@ -113,7 +263,9 @@ def app():
         return value_list_filter
 
     def dataGsheet2Spro(worksheet2, df):
-        df_gsheet = pd.DataFrame(worksheet2.get_all_records())
+        sheet_id = getattr(getattr(worksheet2, 'spreadsheet', None), 'id', 'default')
+        sheet_title = getattr(worksheet2, 'title', 'Dial-in Basic')
+        df_gsheet = _fetch_dialin_records(worksheet2, f'{sheet_id}:{sheet_title}').copy()
         df_gsheet = df_gsheet.astype(str)
         numeric_columns = [
             'rating', 'dose_g', 'yield_ml', 'time_s', 'temperature',
@@ -563,84 +715,91 @@ def app():
         st.plotly_chart(fig, theme=None, use_container_width=True)
         render_tasting_notes_pills(input_df)
 
-    with st.expander("Density reference id"):
-        st.write("Density 350 - id 4 \n \n Density 360 - id 26 \n \n Density 370 - id 27 \n \n Density 380 - id 3 \n \n Density 390 - id 8 \n \n Density 400 - id 9 \n \n Density 410 - id 20 \n \n Density 430 - id 38 \n \n Density 450 - id 53 \n \n Density 500 - id 56 \n \n ")
-        
     density = df_gsheet['Density'].iloc[0]
     temp_brew = DensityToTemp(int(density))
-    st.write("Density: ", int(density), " | Temperature: ", temp_brew)    
     process = df_gsheet['Process'].iloc[0]
     height = df_gsheet['Height'].iloc[0]
-    # CoffeeProcessCheck(process)
-
-    grinder_setting =  df['grinder_micron'].iloc[0]
-    st.write("Grinder Setting: ", int(grinder_setting / 13.5), ' | C40: ', int(grinder_setting / 30), "Click", ' | ', grinder_setting, ' micron')
-
-    strength =  df['strength'].iloc[0]
+    grinder_setting = df['grinder_micron'].iloc[0]
+    strength = df['strength'].iloc[0]
     dose = df['dose'].iloc[0]
     taste_profile = df['taste_profile'].iloc[0]
 
     # Brewing Recipe
     coffee_water_ratio = CoffeeWaterRatio(strength, float(dose))
-    st.write(
-        "Coffee to Water Ratio: ", float(dose),':', coffee_water_ratio,
+
+    _render_brew_summary_cards(
+        density=density,
+        temp_brew=temp_brew,
+        grinder_setting=grinder_setting,
+        dose=dose,
+        strength=strength,
+        coffee_water_ratio=coffee_water_ratio,
     )
 
+    with st.expander("Density Reference ID"):
+        _render_density_reference_grid()
+
+    try:
+        df_gsheet2_spro_all = dataGsheet2Spro(worksheet_dialin, df)
+        spro_count = len(df_gsheet2_spro_all)
+    except Exception:
+        df_gsheet2_spro_all = pd.DataFrame()
+        spro_count = 0
+
+    try:
+        df_gsheet2_filter_all = dataGsheet2Filter(worksheet_dialin, df)
+        filter_count = len(df_gsheet2_filter_all)
+    except Exception:
+        df_gsheet2_filter_all = pd.DataFrame()
+        filter_count = 0
+
     with st.expander("Auto Recipe"):
-        
-        if st.button("Spro Recipe"):
-            t,b,g,y,m  = DensityCompass(int(density),float(dose), process, int(height))
-                    
-            # st.write('Recipe :', t,'C', ' | ', b, ' b', ' | ', 
-            # g, ' DF64 SSP ', ' | ', round(y,2), ' out', ' | ', round(m,2), ' milk/water (', round((m/y),2), ')  |  ',
-            # 'Ratio: ', '1.5 -', float(dose)*1.5,'2 -', float(dose)*2,'2.5 -', float(dose)*2.5, '3 -', float(dose)*3,
-            # '5 -', float(dose)*5,
-            # )
-            
-            data = {'Temperature': t,
-                'DF64 SSP MP': g,
-                'Pressure bar': b,
-                'Dose': dose,            
-                'Yield': y,
-                'Ratio': y/dose,
-                'milk/water': m,
-                'milk/water ratio': round((m/y),2),
-                }
-            
-            data_table_og = pd.DataFrame(data, index=['estimate'])
-            data_table_transpose = data_table_og.T
-            st.write(data_table_transpose)
-        
+        auto_cols = st.columns([1.05, 1.05, 1.2, 1.2, 1.6])
+        if auto_cols[0].button("Spro Recipe", key="btn_spro_recipe"):
+            st.session_state.auto_recipe_view = "spro_recipe"
+        if auto_cols[1].button("Filter Recipe", key="btn_filter_recipe"):
+            st.session_state.auto_recipe_view = "filter_recipe"
+        if auto_cols[2].button(f"Spro Dialed ({spro_count})", key="btn_spro_dialed"):
+            st.session_state.auto_recipe_view = "spro_dialed"
+        if auto_cols[3].button(f"Filter Dialed ({filter_count})", key="btn_filter_dialed"):
+            st.session_state.auto_recipe_view = "filter_dialed"
 
-        if st.button("Filter Recipe"):
-            # temp, ratio, grinder, dripper, recipe
-            t,r,g,d,rec  = DensityFilter(int(density),float(dose), taste_profile, process, int(height))
-          
-            # st.write('Recipe :', t,'C', ' | ', r, ' ratio', ' | ', 
-            # g, ' DF64 SSP (', g*13.5, 'micron) ', int(g*13.5/30), ' click C40', ' | ', d, ' dripper', ' | ', rec, ' recipe'
-            # )
+        active_auto_view = st.session_state.get("auto_recipe_view")
 
-            st.write('Recommended: ', d, ' dripper', ' | ', rec, ' recipe')
+        if active_auto_view == "spro_recipe":
+            t, b, g, y, m = DensityCompass(int(density), float(dose), process, int(height))
+            _render_recipe_metric_grid(
+                "Spro Recipe Estimate",
+                [
+                    ("Temperature", f"{t}°C"),
+                    ("DF64 SSP MP", g),
+                    ("Pressure", f"{b} bar"),
+                    ("Dose", f"{float(dose):g} g"),
+                    ("Yield", f"{round(y, 1):g} g"),
+                    ("Ratio", f"1:{round(y / dose, 2):g}"),
+                    ("Milk / Water", f"{round(m, 1):g} ml"),
+                    ("Milk / Water Ratio", round(m / y, 2)),
+                ],
+            )
 
-            data = {'Temperature': t,
-                'DF64 SSP MP': g,
-                'C40': g*13.5/30,
-                'Grind size micron': g*13.5,
-                'Ratio': r,
-                # error when transpose different data type on a single column
-                # 'Dripper': d,
-                # 'Recipe': rec,
-                }
-            
-            data_table_og = pd.DataFrame(data, index=['estimate'])
-            data_table_transpose = data_table_og.transpose()
-            st.write(data_table_transpose)
+        elif active_auto_view == "filter_recipe":
+            t, r, g, d, rec = DensityFilter(int(density), float(dose), taste_profile, process, int(height))
+            _render_recipe_metric_grid(
+                "Filter Recipe Estimate",
+                [
+                    ("Temperature", f"{t}°C"),
+                    ("DF64 SSP MP", g),
+                    ("C40 Clicks", round(g * 13.5 / 30, 1)),
+                    ("Grind Size", f"{round(g * 13.5):g} µm"),
+                    ("Ratio", f"1:{r}"),
+                    ("Dripper", d),
+                    ("Recipe", rec),
+                ],
+                subtitle=f"Recommended: {d} dripper · {rec} recipe",
+            )
 
-        if st.button("Spro Dialed"):
-            st.session_state.spro_dialed = True
-        
-        if st.session_state.get('spro_dialed', False):
-            df_gsheet2 = dataGsheet2Spro(worksheet_dialin, df)
+        elif active_auto_view == "spro_dialed":
+            df_gsheet2 = df_gsheet2_spro_all.copy()
             enable_filter = st.checkbox('Enable filter')
             if enable_filter:
                 spro_numeric_filter_columns = [
@@ -734,11 +893,8 @@ def app():
                     'Espresso Dial-in',
                 )
 
-        if st.button("Filter Dialed"):
-            st.session_state.filter_dialed = True
-
-        if st.session_state.get('filter_dialed', False):
-            df_gsheet2_filter = dataGsheet2Filter(worksheet_dialin, df)
+        elif active_auto_view == "filter_dialed":
+            df_gsheet2_filter = df_gsheet2_filter_all.copy()
             enable_filter_dialed = st.checkbox('Enable filter', key='enable_filter_dialed')
             if enable_filter_dialed:
                 filter_numeric_filter_columns = [
@@ -833,57 +989,92 @@ def app():
                 )
 
     with st.expander("Recipe Guide"):
-        if st.button("Recipe 1 Hoffman"):
+        guide_row1 = st.columns([1.15, 1.05, 1.1, 0.95, 1.4])
+        if guide_row1[0].button("Recipe 1: Hoffman", key="btn_guide_hoffman"):
+            st.session_state.selected_recipe_guide = "hoffman"
+        if guide_row1[1].button("Recipe 2: Tetsu", key="btn_guide_tetsu"):
+            st.session_state.selected_recipe_guide = "tetsu"
+        if guide_row1[2].button("Recipe 3: 5 Pour", key="btn_guide_5pour"):
+            st.session_state.selected_recipe_guide = "5pour"
+        if guide_row1[3].button("Recipe 4: Iced", key="btn_guide_iced"):
+            st.session_state.selected_recipe_guide = "iced"
+        if guide_row1[4].button("Recipe 5: Cold Immersion", key="btn_guide_cold"):
+            st.session_state.selected_recipe_guide = "cold"
 
-            # Recipe 1 Hoffman
-            st.write(
-                '6-4 :', int(dose*3), ':', int(coffee_water_ratio*0.6), ':', 
-                int(coffee_water_ratio), '( after 2nd pour: -',
-                (int(coffee_water_ratio) - int(coffee_water_ratio*0.6)) , ')'        
-            )       
+        guide_row2 = st.columns([1.3, 4.35])
+        if guide_row2[0].button("Recipe 6: 1–2–1 Gabi", key="btn_guide_gabi"):
+            st.session_state.selected_recipe_guide = "gabi"
 
-        if st.button("Recipe 2 Tetsu"):
-            # Recipe 2 Tetsu
-            st.write(
-                'Tetsu 4-6 : \n \n',
-                '(', int(coffee_water_ratio*0.4), ')', 
-                int(coffee_water_ratio*0.2), ':',
-                int(coffee_water_ratio*0.4), ' \n \n',
-                int(coffee_water_ratio*0.6), ':',
-                int(coffee_water_ratio*0.8), ':',
-                int(coffee_water_ratio), 
-                '( ', int(coffee_water_ratio*0.6), ')', 
+        selected_guide = st.session_state.get("selected_recipe_guide")
+        if selected_guide == "hoffman":
+            bloom = int(dose * 3)
+            pour2 = int(coffee_water_ratio * 0.6)
+            total = int(coffee_water_ratio)
+            _render_recipe_guide_card(
+                "Recipe 1: Hoffman (6-4)",
+                [
+                    ("Bloom (1st Pour)", f"{bloom} ml"),
+                    ("2nd Pour", f"{pour2} ml (remaining after 2nd pour: {total - pour2} ml)"),
+                    ("Final Target", f"{total} ml"),
+                ],
             )
-
-        if st.button("Recipe 3: 5 Pour"):
-            # Recipe 3 Joachim 5 Pour
-            st.write(
-                '5 Pour 1 cup:  \n \n ', 
-                int(coffee_water_ratio*0.15), ' \n \n ',
-                int(coffee_water_ratio*0.35),'(after 2nd pour: -', (int(coffee_water_ratio-coffee_water_ratio*0.35)), ')',' \n \n ',                
-                int(coffee_water_ratio*0.55), '(after 3rd pour: -', (int(coffee_water_ratio-coffee_water_ratio*0.55)), ')',' \n \n ',
-                int(coffee_water_ratio*0.8), ' \n \n ',
-                int(coffee_water_ratio), ' \n \n ',
+        elif selected_guide == "tetsu":
+            p1 = int(coffee_water_ratio * 0.2)
+            p2 = int(coffee_water_ratio * 0.4)
+            p3 = int(coffee_water_ratio * 0.6)
+            p4 = int(coffee_water_ratio * 0.8)
+            total = int(coffee_water_ratio)
+            _render_recipe_guide_card(
+                "Recipe 2: Tetsu 4-6",
+                [
+                    ("Sweetness / Acidity (40%)", f"{p1} ml -> {p2} ml"),
+                    ("Strength (60%)", f"{p3} ml -> {p4} ml -> {total} ml (remaining: {p3} ml)"),
+                ],
             )
-
-        if st.button("Recipe 4: Iced"):
-            # 35% iced
-            st.write(
-                'Iced Coffee:  \n \n ', 
-                int(coffee_water_ratio*0.35), ' 35% iced', ' \n \n ',
-                int(coffee_water_ratio*0.65),' 65% hot', ' \n \n ',
-                int(coffee_water_ratio*0.65/3), ' each 3x', ' \n \n ',
+        elif selected_guide == "5pour":
+            p1 = int(coffee_water_ratio * 0.15)
+            p2 = int(coffee_water_ratio * 0.35)
+            p3 = int(coffee_water_ratio * 0.55)
+            p4 = int(coffee_water_ratio * 0.8)
+            total = int(coffee_water_ratio)
+            _render_recipe_guide_card(
+                "Recipe 3: 5 Pour (1 Cup)",
+                [
+                    ("1st Pour (15%)", f"{p1} ml"),
+                    ("2nd Pour (35%)", f"{p2} ml (remaining: {int(coffee_water_ratio - coffee_water_ratio * 0.35)} ml)"),
+                    ("3rd Pour (55%)", f"{p3} ml (remaining: {int(coffee_water_ratio - coffee_water_ratio * 0.55)} ml)"),
+                    ("4th Pour (80%)", f"{p4} ml"),
+                    ("5th Pour (100%)", f"{total} ml"),
+                ],
             )
-
-        if st.button("Recipe 5: Cold Immersion"):
-            # 35% iced
-            st.write(
-                'Iced Coffee:  \n \n ', 
-                int(coffee_water_ratio*0.35), ' 35% iced', ' \n \n ',
-                int(coffee_water_ratio*0.65), ' \n \n ',
+        elif selected_guide == "iced":
+            iced_g = int(coffee_water_ratio * 0.35)
+            hot_ml = int(coffee_water_ratio * 0.65)
+            each_pour = int(coffee_water_ratio * 0.65 / 3)
+            _render_recipe_guide_card(
+                "Recipe 4: Iced Coffee",
+                [
+                    ("Ice (35%)", f"{iced_g} g"),
+                    ("Hot Water (65%)", f"{hot_ml} ml ({each_pour} ml each x 3 pours)"),
+                ],
             )
-        if st.button("Recipe 6: 1-2-1 Gabi"):
-            # lance 1-2-1 puck screen gabi / no bypass hack
-            st.write(
-                '1-2-1 :', int(dose*4),':', coffee_water_ratio, ' ( -', int((coffee_water_ratio-(dose*4))), ') after 1st pour',
+        elif selected_guide == "cold":
+            iced_g = int(coffee_water_ratio * 0.35)
+            water_ml = int(coffee_water_ratio * 0.65)
+            _render_recipe_guide_card(
+                "Recipe 5: Cold Immersion",
+                [
+                    ("Ice (35%)", f"{iced_g} g"),
+                    ("Water (65%)", f"{water_ml} ml"),
+                ],
+            )
+        elif selected_guide == "gabi":
+            p1 = int(dose * 4)
+            total = int(coffee_water_ratio)
+            _render_recipe_guide_card(
+                "Recipe 6: 1–2–1 Gabi",
+                [
+                    ("1st Pour", f"{p1} ml"),
+                    ("2nd Pour (Total)", f"{total} ml (remaining after 1st pour: {int(coffee_water_ratio - (dose * 4))} ml)"),
+                ],
             )
