@@ -40,8 +40,8 @@ sh = gc.open("Coffee Stock")
 #select Stock
 worksheet = sh.worksheet("Stock")
 
-#select Dial-in SCA
-worksheet_dialin = sh.worksheet("Dial-in SCA")
+#select Dial-in Pro
+worksheet_dialin = sh.worksheet("Dial-in Pro")
 
 # data from gsheet <end>
 
@@ -101,106 +101,106 @@ def sidebar_voice_text_input(label, state_key, default_value=''):
 
 def app():
     st.write("""
-    # Dial in - SCA form
+    # Dial in - SCA (CVA) Form
     """)
 
     st.sidebar.header('Input Parameters')
     def user_input_features():
         id = sidebar_coffee_id_selector(worksheet, key_prefix='sca', default_id=1)
-        dose_g = st.sidebar.number_input('Coffee weight (g)', 0.0, 100.0, 20.0)
-        time_s = st.sidebar.number_input('Extraction time (s)', 0, 600, 120)
-        yield_ml = st.sidebar.number_input('Yield (ml)', 0, 1000, 45)
-        recipe = st.sidebar.slider('Recipe', 1, 1, 5)
+        date_time = datetime.datetime.now().replace(microsecond=0)
+
+        st.sidebar.subheader('Brew Logistics')
         brew_method = st.sidebar.selectbox(
-            'Select Brew Method', 
-                (
-                    'Pour Over', 'Aeropress', 'French Press', 'Tubruk', 'Hybrid Percolation Immersion', 'Cupping','No Bypass',
-                    'Espresso', 'Espresso Modern', 'Espresso Turbo', 'Espresso Allonge', 'Espresso Londinium', 'Espresso Blooming', 
-                    'Espresso Over (Sprover)', "Espresso Extractamundo Dos!", 'Espresso Milk', 'Espresso Adaptive (Medium)', 'SOUP', 
-                    
-                )
+            'Select Brew Method',
+            (
+                'Pour Over', 'Aeropress', 'French Press', 'Tubruk', 'Hybrid Percolation Immersion', 'Cupping', 'No Bypass',
+                'Espresso', 'Espresso Modern', 'Espresso Turbo', 'Espresso Allonge', 'Espresso Londinium', 'Espresso Blooming',
+                'Espresso Over (Sprover)', "Espresso Extractamundo Dos!", 'Espresso Milk', 'Espresso Adaptive (Medium)', 'SOUP',
+            )
         )
         brew_tool = st.sidebar.selectbox(
-            'Select Brew Tool', 
-                (
-                    'Espresso Machine', 'Nomad Espresso', 'Origami Plastic 01 - Conical', 'Origami Plastic 01 - Flat',
-                    'V60 01 RAN','V60 01 Plastic', 'V60 01 Ceramic', 'V60 02 Plastic', 'V60 Glass 03', 
-                    'V60 Switch', 'April Plastic', 'Pulsar', 'Mugen Switch','Mugen',
-                    'Suji Wave', 'Mokapot','Vietnam Drip', 'Cupping Bowl',
-                )
-        )        
-        roast_profile = st.sidebar.selectbox(
-            'Select roast profile', 
-                (
-                    'Ultra-Light', 'Light', 
-                    'Medium-Light','Medium', 'Medium-Dark', 'Dark',
-                )
+            'Select Brew Tool',
+            (
+                'Espresso Machine', 'Crem One Profiler', 'Nomad Espresso', 'Origami Plastic 01 - Conical', 'Origami Plastic 01 - Flat',
+                'V60 01 RAN', 'V60 01 Plastic', 'V60 01 Ceramic', 'V60 02 Plastic', 'V60 Glass 03',
+                'V60 Switch', 'April Plastic', 'Pulsar', 'NextLevel Pulsar', 'Mugen Switch', 'Mugen',
+                'Suji Wave', 'Mokapot', 'Vietnam Drip', 'Cupping Bowl',
+            )
         )
-        roasted_days = st.sidebar.number_input('roasted_days', 0,2000,14)
-        temperature = st.sidebar.slider('Temperature', 80,100,93)
-        fragrance_aroma = st.sidebar.slider('Fragrance/Aroma', 0.0,5.0,3.0)
-        dry = st.sidebar.slider('Dry', 0,5,3)
-        raw_qualities_dry = sidebar_voice_text_input('Qualities Dry', 'sca_qualities_dry')
-        qualities_dry = sanitize_user_input(raw_qualities_dry, field_name='Qualities Dry', max_length=500)
-        break_ = st.sidebar.slider('Break', 0,5,3)
-        raw_qualities_break = sidebar_voice_text_input('Qualities Break', 'sca_qualities_break')
-        qualities_break = sanitize_user_input(raw_qualities_break, field_name='Qualities Break', max_length=500)
-        flavor = st.sidebar.slider('Flavor', 0.0,5.0,3.0)
+        grinder = st.sidebar.selectbox(
+            'Select Grinder',
+            (
+                'DF64 SSP LS', 'DF64 SSP HU', 'FGM600AD SSP MP', 'C40', 'FGM AF74', 'GR 74'
+            )
+        )
+        grinder_setting = st.sidebar.number_input('Grinder Setting', 0.0, 200.0, 72.0, step=0.5)
+        dose_g = st.sidebar.number_input('Coffee weight (g)', 0.0, 100.0, 20.0, step=0.1)
+        yield_ml = st.sidebar.number_input('Yield (ml)', 0.0, 1000.0, 45.0, step=1.0)
+        time_s = st.sidebar.number_input('Extraction time (s)', 0, 600, 120, step=1)
+        temperature = st.sidebar.slider('Temperature (°C)', 80.0, 100.0, 93.0, step=0.5)
+        roast_profile = st.sidebar.selectbox(
+            'Select roast profile',
+            (
+                'Ultra-Light', 'Light',
+                'Medium-Light', 'Medium', 'Medium-Dark', 'Dark',
+            )
+        )
+        roasted_days = st.sidebar.number_input('Roasted Days', 0, 2000, 14, step=1)
+        recipe = st.sidebar.slider('Recipe', 1, 10, 1)
+
+        st.sidebar.subheader('Descriptive (Intensity 0.0 - 5.0)')
+        desc_fragrance_aroma = st.sidebar.slider('Fragrance / Aroma Intensity', 0.0, 5.0, 3.0, step=0.1)
+        desc_flavor = st.sidebar.slider('Flavor Intensity', 0.0, 5.0, 3.0, step=0.1)
+        desc_acidity = st.sidebar.slider('Acidity Intensity', 0.0, 5.0, 3.0, step=0.1)
+        desc_sweetness = st.sidebar.slider('Sweetness Intensity', 0.0, 5.0, 3.0, step=0.1)
+        desc_mouthfeel = st.sidebar.slider('Mouthfeel Intensity', 0.0, 5.0, 3.0, step=0.1)
+
+        st.sidebar.subheader('Affective (Quality 0.0 - 5.0)')
+        aff_fragrance = st.sidebar.slider('Fragrance Quality (Dry)', 0.0, 5.0, 3.0, step=0.1)
+        aff_aroma = st.sidebar.slider('Aroma Quality (Wet)', 0.0, 5.0, 3.0, step=0.1)
+        aff_flavor = st.sidebar.slider('Flavor Quality', 0.0, 5.0, 3.0, step=0.1)
+        aff_aftertaste = st.sidebar.slider('Aftertaste Quality', 0.0, 5.0, 3.0, step=0.1)
+        aff_acidity = st.sidebar.slider('Acidity Quality', 0.0, 5.0, 3.0, step=0.1)
+        aff_sweetness = st.sidebar.slider('Sweetness Quality', 0.0, 5.0, 3.0, step=0.1)
+        aff_mouthfeel = st.sidebar.slider('Mouthfeel Quality', 0.0, 5.0, 3.0, step=0.1)
+
+        st.sidebar.subheader('Overall & Notes')
+        rating = st.sidebar.slider('Overall Rating', 0.0, 5.0, 3.0, step=0.1)
         raw_notes = sidebar_voice_text_input('Notes', 'sca_notes')
         notes = sanitize_user_input(raw_notes, field_name='Notes', max_length=500)
-        aftertaste = st.sidebar.slider('Aftertaste', 0.0,5.0,3.0)
-        acidity = st.sidebar.slider('Acidity', 0.0,5.0,3.0)
-        acidity_intensity = st.sidebar.slider('Acidity Intensity', 0,5,3)
-        body = st.sidebar.slider('Body', 0.0,5.0,3.0)
-        body_level = st.sidebar.slider('Body Level', 0,5,3)
-        uniformity = st.sidebar.slider('Uniformity', 0,5,3)
-        balance = st.sidebar.slider('Balance', 0.0,5.0,3.0)
-        clean_cup = st.sidebar.slider('Clean cup', 0,5,3)
-        sweetness = st.sidebar.slider('Sweetness', 0,5,3)
-        rating = st.sidebar.slider('Rating', 0.0,5.0,3.0)
         raw_notes_recipe = sidebar_voice_text_input('Recipe Notes', 'sca_notes_recipe')
         notes_recipe = sanitize_user_input(raw_notes_recipe, field_name='Recipe Notes', max_length=500)
-        grinder = st.sidebar.selectbox(
-            'Select Grinder', 
-                (                     
-                    'DF64 SSP LS', 'FGM600AD SSP MP', 'C40', 'FGM AF74', 'GR 74'
-                )
-        )
-        grinder_setting = st.sidebar.number_input('Grinder Setting', 0,200,72)
-        date_time = datetime.datetime.now()
 
-        data = {'id': id,
-                'dose_g': dose_g,
-                'time_s': time_s,
-                'yield_ml': yield_ml,
-                'recipe': recipe,
-                'roast_profile': roast_profile,
-                'roasted_days': roasted_days,
-                'temperature': temperature,
-                'fragrance_aroma': fragrance_aroma,
-                'dry': dry,
-                'qualities_dry': qualities_dry,                 
-                'break': break_,
-                'qualities_break': qualities_break,
-                'flavor': flavor,
-                'aftertaste': aftertaste,
-                'acidity': acidity,
-                'acidity_intensity': acidity_intensity,
-                'body': body,
-                'body_level': body_level,
-                'uniformity': uniformity,
-                'balance': balance,
-                'clean_cup': clean_cup,
-                'sweetness': sweetness,
-                'rating': rating,
-                'notes': notes,
-                'notes_recipe': notes_recipe,
-                'grinder': grinder,
-                'grinder_setting': grinder_setting,
-                'date_time': date_time,
-                'brew_method': brew_method, 
-                'brew_tool': brew_tool,
-                }
+        data = {
+            'id': id,
+            'date_time': date_time,
+            'brew_method': brew_method,
+            'brew_tool': brew_tool,
+            'grinder': grinder,
+            'grinder_setting': grinder_setting,
+            'dose_g': dose_g,
+            'yield_ml': yield_ml,
+            'time_s': time_s,
+            'temperature': temperature,
+            'roast_profile': roast_profile,
+            'roasted_days': roasted_days,
+            'recipe': recipe,
+            'desc_fragrance_aroma': desc_fragrance_aroma,
+            'desc_flavor': desc_flavor,
+            'desc_acidity': desc_acidity,
+            'desc_sweetness': desc_sweetness,
+            'desc_mouthfeel': desc_mouthfeel,
+            'aff_fragrance': aff_fragrance,
+            'aff_aroma': aff_aroma,
+            'aff_flavor': aff_flavor,
+            'aff_aftertaste': aff_aftertaste,
+            'aff_acidity': aff_acidity,
+            'aff_sweetness': aff_sweetness,
+            'aff_mouthfeel': aff_mouthfeel,
+            'rating': rating,
+            'notes': notes,
+            'notes_recipe': notes_recipe,
+        }
         features = pd.DataFrame(data, index=[0])
         return features
 
@@ -226,17 +226,22 @@ def app():
     input_df = initDF(flavorNotes, flavor_df_list)
     render_flavor_wheel(input_df)
 
-    categories = ['Aroma', 'Flavor', 'Aftertaste', 'Acidity', 'Body', 'Uniformity', 
-                'Balance', 'Clean Cup', 'Sweetness']
-    categories = [*categories, categories[0]]
-
-    score1 = [df.fragrance_aroma[0], df.flavor[0], df.aftertaste[0], df.acidity[0], df.body[0], df.uniformity[0],
-            df.balance[0], df.clean_cup[0], df.sweetness[0]]
-
-    score1 = [*score1, score1[0]]
     coffee_name = df_gsheet['Coffee'].iloc[0]
 
-    radar_chart(score1, categories, coffee_name)
+    aff_categories = ['Fragrance', 'Aroma', 'Flavor', 'Aftertaste', 'Acidity', 'Sweetness', 'Mouthfeel']
+    aff_scores = [
+        df.aff_fragrance[0], df.aff_aroma[0], df.aff_flavor[0],
+        df.aff_aftertaste[0], df.aff_acidity[0], df.aff_sweetness[0], df.aff_mouthfeel[0]
+    ]
+    radar_chart(aff_scores, aff_categories, f'{coffee_name} — Affective Quality')
+
+    desc_categories = ['Fragrance/Aroma', 'Flavor', 'Acidity', 'Sweetness', 'Mouthfeel']
+    desc_scores = [
+        df.desc_fragrance_aroma[0], df.desc_flavor[0], df.desc_acidity[0],
+        df.desc_sweetness[0], df.desc_mouthfeel[0]
+    ]
+    radar_chart(desc_scores, desc_categories, f'{coffee_name} — Descriptive Intensity')
+
     st.write('Tasting notes: ', df['notes'].iloc[0])
 
     # Create input dataframe
