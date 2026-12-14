@@ -18,7 +18,7 @@ from security import (
     sanitize_user_input,
     sanitize_dataframe_for_export,
 )
-from my_method import radar_chart, dataGsheet, notesGsheet, initDF, flavorWheel, render_flavor_wheel, render_coffee_data_card, sidebar_coffee_id_selector
+from my_method import radar_chart, radar_chart_cva, dataGsheet, notesGsheet, initDF, flavorWheel, render_flavor_wheel, render_coffee_data_card, sidebar_coffee_id_selector
 
 speech_to_text = None
 
@@ -228,19 +228,31 @@ def app():
 
     coffee_name = df_gsheet['Coffee'].iloc[0]
 
-    aff_categories = ['Fragrance', 'Aroma', 'Flavor', 'Aftertaste', 'Acidity', 'Sweetness', 'Mouthfeel']
-    aff_scores = [
-        df.aff_fragrance[0], df.aff_aroma[0], df.aff_flavor[0],
-        df.aff_aftertaste[0], df.aff_acidity[0], df.aff_sweetness[0], df.aff_mouthfeel[0]
-    ]
-    radar_chart(aff_scores, aff_categories, f'{coffee_name} — Affective Quality')
-
-    desc_categories = ['Fragrance/Aroma', 'Flavor', 'Acidity', 'Sweetness', 'Mouthfeel']
+    cva_categories = ['Fragrance/Aroma', 'Flavor', 'Acidity', 'Sweetness', 'Mouthfeel']
     desc_scores = [
-        df.desc_fragrance_aroma[0], df.desc_flavor[0], df.desc_acidity[0],
-        df.desc_sweetness[0], df.desc_mouthfeel[0]
+        df.desc_fragrance_aroma[0],
+        df.desc_flavor[0],
+        df.desc_acidity[0],
+        df.desc_sweetness[0],
+        df.desc_mouthfeel[0],
     ]
-    radar_chart(desc_scores, desc_categories, f'{coffee_name} — Descriptive Intensity')
+    aff_fragrance_aroma = (float(df.aff_fragrance[0]) + float(df.aff_aroma[0])) / 2.0
+    aff_scores = [
+        aff_fragrance_aroma,
+        df.aff_flavor[0],
+        df.aff_acidity[0],
+        df.aff_sweetness[0],
+        df.aff_mouthfeel[0],
+    ]
+    radar_chart_cva(
+        desc_scores=desc_scores,
+        aff_scores=aff_scores,
+        categories=cva_categories,
+        name=coffee_name,
+        aff_fragrance=df.aff_fragrance[0],
+        aff_aroma=df.aff_aroma[0],
+        aff_aftertaste=df.aff_aftertaste[0],
+    )
 
     st.write('Tasting notes: ', df['notes'].iloc[0])
 

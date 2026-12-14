@@ -168,6 +168,119 @@ def radar_chart_compare(score, category, name): #(score taken from user input, c
     )
     st.plotly_chart(fig, theme=None, use_container_width=True)
 
+
+def radar_chart_cva(desc_scores, aff_scores, categories, name, aff_fragrance, aff_aroma, aff_aftertaste):
+    """Render a combined CVA radar chart (Descriptive vs Affective) and separate metric bars below."""
+    _, _, closed_desc, closed_categories = _prepare_radar_values(desc_scores, categories)
+    _, _, closed_aff, _ = _prepare_radar_values(aff_scores, categories)
+
+    fig = go.Figure()
+    fig.add_trace(
+        go.Scatterpolar(
+            r=closed_desc,
+            theta=closed_categories,
+            fill='toself',
+            mode='lines+markers',
+            line=dict(color='#B45309', width=3),
+            marker=dict(size=7, color='#F59E0B', line=dict(color='#FFF7ED', width=1.5)),
+            fillcolor='rgba(245, 158, 11, 0.24)',
+            hovertemplate='%{theta}: %{r:.1f}<extra>Descriptive (Intensity)</extra>',
+            name='Descriptive (Intensity)',
+        )
+    )
+    fig.add_trace(
+        go.Scatterpolar(
+            r=closed_aff,
+            theta=closed_categories,
+            mode='lines+markers',
+            line=dict(color='#2563EB', width=2.5, dash='dash'),
+            marker=dict(size=8, color='#FFFFFF', line=dict(color='#2563EB', width=2)),
+            hovertemplate='%{theta}: %{r:.1f}<extra>Affective (Quality)</extra>',
+            name='Affective (Quality)',
+        )
+    )
+    fig.update_layout(
+        title=dict(
+            text=f'Coffee Profile: {name}',
+            x=0.5,
+            xanchor='center',
+            font=dict(size=24, color='#2B2118'),
+        ),
+        template='plotly_white',
+        paper_bgcolor='#FFF9F0',
+        plot_bgcolor='#FFF9F0',
+        margin=dict(t=95, l=40, r=40, b=40),
+        height=520,
+        legend=dict(
+            orientation='h',
+            yanchor='bottom',
+            y=1.06,
+            xanchor='center',
+            x=0.5,
+            font=dict(size=13, color='#2B2118'),
+        ),
+        polar=dict(
+            bgcolor='#FFF9F0',
+            radialaxis=dict(
+                range=[0, 5],
+                tickvals=[1, 2, 3, 4, 5],
+                tickfont=dict(size=12, color='#6B5B4D'),
+                gridcolor='#E8D9C8',
+                gridwidth=1,
+                linecolor='#D8C3A5',
+                angle=90,
+            ),
+            angularaxis=dict(
+                tickfont=dict(size=16, color='#2B2118'),
+                gridcolor='#E8D9C8',
+                linecolor='#D8C3A5',
+                direction='clockwise',
+                rotation=90,
+            ),
+        ),
+        hoverlabel=dict(
+            bgcolor='#FFFDF8',
+            font=dict(color='#2B2118', size=14),
+        ),
+    )
+    st.plotly_chart(fig, theme=None, use_container_width=True)
+
+    extra_metrics = [
+        ('Fragrance (Dry)', float(aff_fragrance)),
+        ('Aroma (Wet)', float(aff_aroma)),
+        ('Aftertaste', float(aff_aftertaste)),
+    ]
+    metric_cards = []
+    for label, val in extra_metrics:
+        pct = max(0.0, min(100.0, (val / 5.0) * 100.0))
+        metric_cards.append(
+            f'<div style="background-color:#FAF7F2; border:1px solid #E6DCD0; '
+            f'border-radius:12px; padding:12px 14px;">'
+            f'<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">'
+            f'<span style="font-size:0.9rem; color:#4A3B2C; font-weight:500;">{html.escape(label)}</span>'
+            f'<span style="font-size:0.95rem; color:#B45309; font-weight:700;">{val:.1f}</span>'
+            f'</div>'
+            f'<div style="width:100%; height:7px; background-color:#E6DCD0; border-radius:999px; overflow:hidden;">'
+            f'<div style="width:{pct:.1f}%; height:100%; background-color:#D97706; border-radius:999px;"></div>'
+            f'</div>'
+            f'</div>'
+        )
+
+    st.markdown(
+        '<div style="background-color:#FFFFFF; border:1px solid #E6DCD0; border-radius:16px; '
+        'padding:16px 18px; margin-top:-8px; margin-bottom:18px; '
+        'box-shadow:0 4px 16px rgba(45, 34, 25, 0.04);">'
+        '<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:12px;">'
+        + ''.join(metric_cards)
+        + '</div>'
+        '<div style="font-size:0.82rem; color:#6B5B4D; margin-top:10px;">'
+        'Fragrance/Aroma quality on the radar averages Fragrance (Dry) &amp; Aroma (Wet); '
+        'Aftertaste has no CVA intensity axis.'
+        '</div>'
+        '</div>',
+        unsafe_allow_html=True,
+    )
+
 def _normalize_coffee_id(value):
     text = str(value).strip()
     if not text:
