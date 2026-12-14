@@ -805,7 +805,7 @@ def app():
                 spro_numeric_filter_columns = [
                     'rating', 'dose_g', 'yield_ml', 'time_s',
                     'temperature', 'fragrance_aroma', 'aftertaste', 'acidity',
-                    'sweetness', 'flavor',
+                    'sweetness', 'flavor', 'mouthfeel',
                 ]
                 spro_text_filter_columns = [
                     'grinder', 'grinder_setting', 'brew_method',
@@ -900,7 +900,7 @@ def app():
                 filter_numeric_filter_columns = [
                     'rating', 'dose_g', 'yield_ml', 'time_s',
                     'temperature', 'fragrance_aroma', 'aftertaste', 'acidity',
-                    'sweetness', 'flavor', 'ratio',
+                    'sweetness', 'flavor', 'mouthfeel', 'ratio',
                 ]
                 filter_text_filter_columns = [
                     'grinder', 'grinder_setting', 'brew_method',

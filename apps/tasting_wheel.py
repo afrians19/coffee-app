@@ -142,7 +142,7 @@ def app():
         smoky = st.sidebar.slider('Smoky', 0.0,5.0,3.0)
         bitter = st.sidebar.slider('Bitter', 0.0,5.0,3.0)
         savory = st.sidebar.slider('Savory', 0.0,5.0,3.0)
-        body = st.sidebar.slider('Body', 0.0,5.0,3.0)
+        mouthfeel = st.sidebar.slider('Mouthfeel', 0.0,5.0,3.0)
         clean = st.sidebar.slider('Clean', 0.0,5.0,3.0)
         aftertaste = st.sidebar.slider('Aftertaste', 0.0,5.0,3.0)
 
@@ -184,7 +184,7 @@ def app():
                 'smoky': smoky,
                 'bitter': bitter,
                 'savory': savory,
-                'body': body,
+                'mouthfeel': mouthfeel,
                 'clean': clean,
                 'aftertaste': aftertaste,
                 'rating': rating,
@@ -236,12 +236,12 @@ def app():
 
     categories = ['Sweetness', 'Acidity', 'Floral', 'Spicy', 'Salty', 'Berry Fruit', 
                 'Citrus Fruit', 'Stone Fruit', 'Chocolate', 'Caramel', 'Smoky', 'Bitter',
-                'Savory', 'Body', 'Clean', 'After Taste']
+                'Savory', 'Mouthfeel', 'Clean', 'After Taste']
     categories = [*categories, categories[0]]
 
     score1 = [df.sweetness[0], df.acidity[0], df.floral[0], df.spicy[0], df.salty[0], df.berry_fruit[0],
             df.citrus_fruit[0], df.stone_fruit[0], df.chocolate[0], df.caramel[0], df.smoky[0], df.bitter[0],
-            df.savory[0], df.body[0], df.clean[0], df.aftertaste[0]]
+            df.savory[0], df.mouthfeel[0], df.clean[0], df.aftertaste[0]]
 
     score1 = [*score1, score1[0]]
     coffee_name = df_gsheet['Coffee'].iloc[0]
