@@ -242,7 +242,7 @@ def app():
         df_gsheet = df_gsheet.astype(str)
         numeric_columns = [
             'rating', 'dose_g', 'yield_ml', 'time_s', 'temperature',
-            'fragrance_aroma', 'aftertaste', 'acidity', 'sweetness', 'flavor',
+            'fragrance_aroma', 'aftertaste', 'acidity', 'sweetness', 'flavor', 'mouthfeel',
         ]
         df_gsheet[numeric_columns] = df_gsheet[numeric_columns].apply(
             pd.to_numeric, errors='coerce'
@@ -251,7 +251,7 @@ def app():
             'id', 'rating', 'grinder', 'grinder_setting', 'dose_g',
             'yield_ml', 'time_s','temperature',
             'brew_method', 'brew_tool', 'notes_recipe', 'notes','fragrance_aroma',
-            'aftertaste', 'acidity', 'sweetness', 'flavor',
+            'aftertaste', 'acidity', 'sweetness', 'flavor', 'mouthfeel',
             ]]
 
         #select row based on id 
@@ -269,7 +269,7 @@ def app():
         df_gsheet = df_gsheet.astype(str)
         numeric_columns = [
             'rating', 'dose_g', 'yield_ml', 'time_s', 'temperature',
-            'fragrance_aroma', 'aftertaste', 'acidity', 'sweetness', 'flavor',
+            'fragrance_aroma', 'aftertaste', 'acidity', 'sweetness', 'flavor', 'mouthfeel',
         ]
         df_gsheet[numeric_columns] = df_gsheet[numeric_columns].apply(
             pd.to_numeric, errors='coerce'
@@ -279,7 +279,7 @@ def app():
             'id', 'rating', 'grinder', 'grinder_setting', 'dose_g',
             'yield_ml', 'time_s', 
             'temperature', 'brew_method', 'notes_recipe','notes','fragrance_aroma',
-            'aftertaste', 'acidity', 'sweetness', 'flavor',
+            'aftertaste', 'acidity', 'sweetness', 'flavor', 'mouthfeel',
             ]]
 
         #select row based on id 
