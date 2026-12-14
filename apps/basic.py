@@ -146,13 +146,13 @@ def app():
         )
         roasted_days = st.sidebar.number_input('Roasted Days', 0,2000,14)
         temperature = st.sidebar.slider('Temperature', 80,100,93)
-        fragrance_aroma = st.sidebar.slider('Fragrance/Aroma', 0.0,5.0,3.0)
-        acidity = st.sidebar.slider('Acidity', 0.0,5.0,3.0)
-        sweetness = st.sidebar.slider('Sweetness', 0.0,5.0,3.0)
-        flavor = st.sidebar.slider('Flavor', 0.0,5.0,3.0)    
-        body = st.sidebar.slider('Body', 0.0,5.0,3.0)
-        aftertaste = st.sidebar.slider('Aftertaste', 0.0,5.0,3.0)
-        rating = st.sidebar.slider('Rating', 0.0,5.0,3.0)
+        fragrance_aroma = st.sidebar.slider('Fragrance/Aroma', 0.0,5.0,3.0, step=0.1)
+        acidity = st.sidebar.slider('Acidity', 0.0,5.0,3.0, step=0.1)
+        sweetness = st.sidebar.slider('Sweetness', 0.0,5.0,3.0, step=0.1)
+        flavor = st.sidebar.slider('Flavor', 0.0,5.0,3.0, step=0.1)    
+        mouthfeel = st.sidebar.slider('Mouthfeel', 0.0,5.0,3.0, step=0.1)
+        aftertaste = st.sidebar.slider('Aftertaste', 0.0,5.0,3.0, step=0.1)
+        rating = st.sidebar.slider('Rating', 0.0,5.0,3.0, step=0.1)
         raw_notes = sidebar_voice_text_input('Tasting Notes', 'basic_notes')
         raw_notes_recipe = sidebar_voice_text_input('Recipe Notes', 'basic_notes_recipe')
         notes = sanitize_user_input(raw_notes, field_name='Tasting Notes', max_length=500)
@@ -178,7 +178,7 @@ def app():
                 'fragrance_aroma': fragrance_aroma,
                 'aftertaste': aftertaste,
                 'acidity': acidity,
-                'body': body,
+                'mouthfeel': mouthfeel,
                 'sweetness': sweetness,
                 'flavor': flavor,
                 'rating': rating,
@@ -215,10 +215,10 @@ def app():
     input_df = initDF(flavorNotes, flavor_df_list)
     render_flavor_wheel(input_df)
 
-    categories = ['Aroma', 'Acidity', 'Sweetness', 'Flavor', 'Body', 'After Taste']
+    categories = ['Aroma', 'Acidity', 'Sweetness', 'Flavor', 'Mouthfeel', 'After Taste']
     categories = [*categories, categories[0]]
 
-    score1 = [df.fragrance_aroma[0], df.acidity[0], df.sweetness[0], df.flavor[0], df.body[0], df.aftertaste[0]]
+    score1 = [df.fragrance_aroma[0], df.acidity[0], df.sweetness[0], df.flavor[0], df.mouthfeel[0], df.aftertaste[0]]
     score1 = [*score1, score1[0]]
     coffee_name = df_gsheet['Coffee'].iloc[0]
 
